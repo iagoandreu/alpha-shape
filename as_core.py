@@ -39,6 +39,10 @@ RES_DIR = os.path.join(ADDIN_DIR, 'resources', 'AlphaShape')
 CM = 10.0
 MM = 0.1
 NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
+# Fusion's embedded Python sets PYTHONHOME/PYTHONPATH; an external interpreter
+# inheriting them dies at startup (macOS), so launch it without them.
+EXT_ENV = {k: v for k, v in os.environ.items()
+           if not (k.startswith('PYTHON') or k == '__PYVENV_LAUNCHER__')}
 
 CMD_ID = 'AlphaShape_Create'
 CMD_NAME = 'Alpha Shape'
@@ -154,7 +158,7 @@ def python_cmd():
     for c in cands:
         try:
             r = subprocess.run(c + ['-c', 'import numpy, shapely'], capture_output=True,
-                               timeout=60, creationflags=NO_WINDOW)
+                               timeout=60, creationflags=NO_WINDOW, env=EXT_ENV)
             if r.returncode == 0:
                 st.python = c
                 return c
@@ -174,7 +178,7 @@ def run_engine(job, timeout=600):
     if os.path.exists(op):
         os.remove(op)
     r = subprocess.run(python_cmd() + [ENGINE, jp, op], capture_output=True, text=True,
-                       timeout=timeout, creationflags=NO_WINDOW)
+                       timeout=timeout, creationflags=NO_WINDOW, env=EXT_ENV)
     if not os.path.exists(op):
         raise RuntimeError('the section engine produced nothing:\n%s' % r.stderr[-800:])
     with open(op, encoding='utf-8') as fh:
